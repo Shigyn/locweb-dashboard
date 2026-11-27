@@ -396,6 +396,7 @@ input::placeholder, textarea::placeholder { color: var(--sourdine); opacity: .7;
   font-size: .69rem; font-weight: 600; letter-spacing: .07em;
   text-transform: uppercase; color: var(--sourdine);
 }
+.colonne .etiq, .colonne .nb { display: block; }
 .colonne .nb {
   font-size: 1.06rem; font-weight: 600; letter-spacing: -.02em; line-height: 1.3;
 }
