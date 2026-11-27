@@ -8,7 +8,7 @@
 
 import {
   h, vider, esc, nombre, euros, depuis, dateLongue, differer, souffler, certain,
-  pastilleEtat, ETATS_CLIENT, ETATS_DEMANDE, ETATS_CAMPAGNE, SUIVIS, mesure,
+  pastilleEtat, ETATS_CLIENT, ETATS_DEMANDE, ETATS_CAMPAGNE, mesure,
 } from './outils.js';
 import * as D from './donnees.js';
 import { charger, oublier, tete, rafraichirPastilles } from './app.js';
@@ -622,11 +622,6 @@ function ongletReglages(hote, ctx) {
     { cle: 'email',     libelle: 'E-mail',              type: 'email' },
     { cle: 'statut',    libelle: 'Statut',              type: 'liste',
       options: Object.entries(ETATS_CLIENT).map(([c, e]) => [c, e.libelle]) },
-    { cle: 'suivi',     libelle: 'Suivi commercial',    type: 'liste',
-      options: [['', '—'], ...Object.entries(SUIVIS).map(([c, s]) => [c, s.libelle])],
-      aide: 'C a paye · P2 apercu envoye · Prospect pas encore envoye · R a relancer' },
-    { cle: 'date_relance', libelle: 'Date de relance',  type: 'date', aide: 'Sert pour la categorie R : la fiche remonte ce jour-la.' },
-    { cle: 'apercu',    libelle: "Lien de l'apercu",    type: 'text', aide: 'exemple : https://shigyn.github.io/nom-du-client/' },
     { cle: 'formule',   libelle: 'Formule',             type: 'text', aide: 'exemple : Vitrine 49 EUR/mois' },
     { cle: 'tarif_mensuel', libelle: 'Tarif mensuel (EUR)', type: 'number' },
     { cle: 'date_mise_en_ligne', libelle: 'Mise en ligne', type: 'date' },

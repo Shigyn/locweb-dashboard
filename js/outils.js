@@ -134,15 +134,6 @@ export const ETATS_CLIENT = {
   resilie:         { libelle: 'Resilie',         ton: '' },
 };
 
-// Suivi commercial (colonne clients.suivi, SQL 57) : ou en est la
-// personne avec LocWeb, independamment de l'etat technique du site.
-export const SUIVIS = {
-  C:  { libelle: 'C · a paye',          court: 'C',        ton: 'bien' },
-  P2: { libelle: 'P2 · apercu envoye',  court: 'P2',       ton: 'veille' },
-  P:  { libelle: 'Prospect',            court: 'Prospect', ton: '' },
-  R:  { libelle: 'R · a relancer',      court: 'R',        ton: 'action' },
-};
-
 export const ETATS_CAMPAGNE = {
   demandee:       { libelle: 'Demandee',       ton: 'action' },
   en_preparation: { libelle: 'En preparation', ton: 'veille' },

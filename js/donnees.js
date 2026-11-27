@@ -47,7 +47,7 @@ export async function operateur() {
 export async function listerClients() {
   const { data, error } = await sb
     .from('clients')
-    .select('id, nom_site, domaine, metier, ville, code_postal, telephone, email, formule, tarif_mensuel, statut, acces_client, date_mise_en_ligne, notes, suivi, date_relance, apercu')
+    .select('id, nom_site, domaine, metier, ville, code_postal, telephone, email, formule, tarif_mensuel, statut, acces_client, date_mise_en_ligne, notes')
     .order('nom_site');
   if (error) throw error;
   return data || [];

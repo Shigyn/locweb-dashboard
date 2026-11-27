@@ -10,7 +10,7 @@
 //  matin pour trouver les trois lignes qui comptent.
 // ===================================================================
 
-import { h, vider, nombre, euros, depuis, pastilleEtat, ETATS_CLIENT, SUIVIS, differer, mesure, grapheAires, joursGlissants } from './outils.js';
+import { h, vider, nombre, euros, depuis, pastilleEtat, ETATS_CLIENT, differer, mesure, grapheAires, joursGlissants } from './outils.js';
 import * as D from './donnees.js';
 import { charger, tete, oublier } from './app.js';
 import { METIERS } from './metiers.js';
@@ -58,7 +58,6 @@ export async function rendre(page) {
   const mrr = actifs.reduce((s, c) => s + Number(c.tarif_mensuel || 0), 0);
   const totalNouvelles = lignes.reduce((s, l) => s + l.nouvelles, 0);
   const totalBrouillons = lignes.reduce((s, l) => s + l.brouillons, 0);
-  const aRelancer = clients.filter((c) => c.suivi === 'R' && relanceDue(c)).length;
 
   page.append(
     h('div.synthese',
@@ -66,10 +65,8 @@ export async function rendre(page) {
         totalNouvelles ? 'en attente de reponse' : 'tout est traite'),
       mesure('crayon', 'Modifications en attente', totalBrouillons, totalBrouillons ? 'veille' : 'bien',
         totalBrouillons ? 'pas encore publiees' : 'rien a publier'),
-      mesure('horloge', 'A relancer', aRelancer, aRelancer ? 'action' : 'bien',
-        aRelancer ? 'date de relance atteinte' : "personne a relancer aujourd'hui"),
       mesure('clients', 'Clients actifs', actifs.length, 'bien',
-        `${clients.filter((c) => c.statut === 'prospect').length} prospects en cours`),
+        `${clients.length - actifs.length} autre${clients.length - actifs.length > 1 ? 's' : ''} en cours`),
       mesure('revenu', 'Revenu mensuel', euros(mrr), '', 'abonnements actifs'),
     ),
   );
@@ -99,22 +96,6 @@ export async function rendre(page) {
         : h('p', { style: { color: 'var(--sourdine)', fontSize: '.86rem' } },
             "Pas encore de visites enregistrees — le journal se remplit des que les sites clients sont branches dessus."))));
 
-  /* ---------- categories de suivi : C / P2 / Prospect / R ---------- */
-
-  let categorie = lireCategorie();
-  const barre = h('div.onglets', { role: 'tablist' });
-  const CATEGORIES = [['tous', 'Tous'], ...Object.entries(SUIVIS).map(([c, s]) => [c, s.libelle])];
-  const boutonsCat = CATEGORIES.map(([cle, libelle]) => {
-    const n = cle === 'tous' ? clients.length : clients.filter((c) => c.suivi === cle).length;
-    const b = h('button', {
-      role: 'tab', type: 'button', 'aria-selected': String(cle === categorie),
-      onclick: () => { categorie = cle; ecrireCategorie(cle); majBarre(); dessiner(recherche.value); },
-    }, libelle, h('span.compte', nombre(n)));
-    barre.append(b);
-    return [cle, b];
-  });
-  function majBarre() { boutonsCat.forEach(([cle, b]) => b.setAttribute('aria-selected', String(cle === categorie))); }
-
   /* ---------- filtre ---------- */
 
   const liste = h('div.clients');
@@ -125,11 +106,10 @@ export async function rendre(page) {
   });
 
   page.append(
-    barre,
     h('div', { style: { display: 'flex', gap: '10px', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap' } },
       recherche,
       h('span', { style: { color: 'var(--sourdine)', fontSize: '.82rem' } },
-        `${clients.length} fiche${clients.length > 1 ? 's' : ''}`),
+        `${clients.length} client${clients.length > 1 ? 's' : ''}`),
     ),
     liste,
   );
@@ -137,10 +117,9 @@ export async function rendre(page) {
   function dessiner(filtre = '') {
     const f = filtre.toLowerCase().trim();
     const vues = lignes
-      .filter((l) => categorie === 'tous' || l.client.suivi === categorie)
-      .filter((l) => !f || [l.client.nom_site, l.client.ville, METIERS[l.client.metier]?.libelle, l.client.domaine, l.client.notes]
+      .filter((l) => !f || [l.client.nom_site, l.client.ville, METIERS[l.client.metier]?.libelle, l.client.domaine]
         .some((x) => (x || '').toLowerCase().includes(f)))
-      .sort(categorie === 'R' ? parRelance : comparer);
+      .sort(comparer);
 
     vider(liste);
     if (!vues.length) {
@@ -165,7 +144,6 @@ export async function rendre(page) {
      calme  — le client tourne, on peut passer son chemin
    ------------------------------------------------------------------ */
 function signalDe(l) {
-  if (l.client.suivi === 'R') return relanceDue(l.client) ? 'action' : 'veille';
   if (l.client.statut === 'suspendu') return 'action';
   if (l.nouvelles > 0) return 'action';
   if (l.brouillons > 0) return 'veille';
@@ -183,57 +161,25 @@ function comparer(a, b) {
   return (a.client.nom_site || '').localeCompare(b.client.nom_site || '');
 }
 
-/* ---------- relances ---------- */
-
-function aujourdhui() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
-function relanceDue(c) { return !!c.date_relance && c.date_relance <= aujourdhui(); }
-function dateCourte(iso) {
-  return new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-}
-function parRelance(a, b) {
-  return (a.client.date_relance || '9999').localeCompare(b.client.date_relance || '9999')
-    || (a.client.nom_site || '').localeCompare(b.client.nom_site || '');
-}
-
-// La categorie choisie reste d'une visite a l'autre (simple confort).
-function lireCategorie() { try { return localStorage.getItem('locweb-suivi') || 'tous'; } catch { return 'tous'; } }
-function ecrireCategorie(v) { try { localStorage.setItem('locweb-suivi', v); } catch { /* navigation privee */ } }
-
 function carteClient(l, delaiMs = 0) {
   const c = l.client;
   const meta = [METIERS[c.metier]?.libelle, c.ville].filter(Boolean).join(' · ') || c.domaine || 'Metier non renseigne';
-  const suivi = c.suivi ? pastilleEtat(c.suivi, Object.fromEntries(Object.entries(SUIVIS).map(([k, s]) => [k, { libelle: s.court, ton: s.ton }]))) : null;
-  const prospect = c.suivi && c.suivi !== 'C';
-
-  // Pour un prospect, demandes et visites ne veulent rien dire : on montre
-  // ce qui sert a le suivre (relance, apercu, derniere note).
-  const colonnes = prospect
-    ? [
-        colonne('Relance', c.date_relance ? dateCourte(c.date_relance) : '—', relanceDue(c),
-          c.date_relance ? (relanceDue(c) ? 'a faire' : 'prevue') : 'pas de date', true),
-        colonne('Apercu', c.apercu ? 'en ligne' : '—', false, c.apercu ? c.apercu.replace(/^https?:\/\//, '').replace(/\/$/, '') : 'pas encore', true),
-        h('span.colonne', { style: { minWidth: '0' } },
-          h('span.etiq', 'Note'),
-          h('span', { style: { display: 'block', fontSize: '.78rem', color: 'var(--sourdine)', overflow: 'hidden',
-            textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, (c.notes || '—').split('\n')[0])),
-      ]
-    : [
-        colonne('Demandes', l.nouvelles || l.demandes30, l.nouvelles > 0,
-          l.nouvelles ? `${l.nouvelles} nouvelle${l.nouvelles > 1 ? 's' : ''}` : '30 derniers jours'),
-        colonne('Visites', l.visites30, false, '30 derniers jours'),
-        colonne('A publier', l.brouillons, false,
-          l.derniere ? `contact ${depuis(l.derniere)}` : 'aucun contact'),
-      ];
 
   return h('a.client', { href: `#/client/${c.id}`, 'data-signal': l.signal, style: { '--d': delaiMs } },
     h('span.liset'),
 
     h('span.client-id',
-      h('span.nom', c.nom_site || 'Sans nom', suivi, c.suivi ? null : pastilleEtat(c.statut, ETATS_CLIENT)),
+      h('span.nom', c.nom_site || 'Sans nom', pastilleEtat(c.statut, ETATS_CLIENT)),
       h('span.meta', meta),
     ),
 
-    ...colonnes,
+    colonne('Demandes', l.nouvelles || l.demandes30, l.nouvelles > 0,
+      l.nouvelles ? `${l.nouvelles} nouvelle${l.nouvelles > 1 ? 's' : ''}` : '30 derniers jours'),
+
+    colonne('Visites', l.visites30, false, '30 derniers jours'),
+
+    colonne('A publier', l.brouillons, false,
+      l.derniere ? `contact ${depuis(l.derniere)}` : 'aucun contact'),
 
     h('span', { style: { color: 'var(--sourdine)' } },
       h('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
@@ -243,12 +189,10 @@ function carteClient(l, delaiMs = 0) {
   );
 }
 
-function colonne(etiq, valeur, chaud, sous, texte = false) {
-  const vide = texte ? valeur === '—' : !valeur;
-  return h('span.colonne', { style: { minWidth: '0' } },
+function colonne(etiq, valeur, chaud, sous) {
+  return h('span.colonne',
     h('span.etiq', etiq),
-    h('span.nb', { class: `nb${vide ? ' rien' : (chaud ? ' chaud' : '')}` }, texte ? valeur : nombre(valeur)),
-    h('span', { style: { display: 'block', fontSize: '.72rem', color: 'var(--sourdine)',
-      overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, sous),
+    h('span.nb', { class: `nb${valeur ? (chaud ? ' chaud' : '') : ' rien'}` }, nombre(valeur)),
+    h('span', { style: { display: 'block', fontSize: '.72rem', color: 'var(--sourdine)' } }, sous),
   );
 }
